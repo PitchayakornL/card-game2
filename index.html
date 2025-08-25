@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมจับคู่คำศัพท์ - Academic Vocabulary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Kanit', sans-serif;
+        }
+        
+        .card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        }
+        
+        .card.selected {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+        }
+        
+        .card.matched {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            transform: scale(0.95);
+        }
+        
+        .card.wrong {
+            animation: shake 0.5s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        
+        .timer {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+        }
+        
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        
+        .celebration {
+            animation: bounce 0.6s ease-in-out;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">🎯 เกมจับคู่คำศัพท์</h1>
+            <p class="text-lg text-gray-600">Academic Vocabulary Matching Game</p>
+        </div>
+
+        <!-- Game Stats -->
+        <div class="flex justify-center items-center gap-6 mb-8">
+            <div class="timer text-white px-6 py-3 rounded-full shadow-lg">
+                <span class="text-lg font-semibold">⏱️ เวลา: <span id="timeDisplay">05:00</span></span>
+            </div>
+            <div class="bg-white px-6 py-3 rounded-full shadow-lg border-2 border-blue-200">
+                <span class="text-lg font-semibold text-gray-700">🎯 คะแนน: <span id="score">0</span></span>
+            </div>
+            <div class="bg-white px-6 py-3 rounded-full shadow-lg border-2 border-green-200">
+                <span class="text-lg font-semibold text-gray-700">✅ จับคู่แล้ว: <span id="matched">0</span>/10</span>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="max-w-md mx-auto mb-8">
+            <div class="bg-gray-200 rounded-full h-3 overflow-hidden">
+                <div id="progressBar" class="progress-bar bg-gradient-to-r from-green-400 to-blue-500 h-full rounded-full" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div id="gameBoard" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 max-w-6xl mx-auto mb-8">
+            <!-- Cards will be generated here -->
+        </div>
+
+        <!-- Control Buttons -->
+        <div class="text-center space-x-4">
+            <button id="startBtn" class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all duration-200">
+                🚀 เริ่มเกม
+            </button>
+            <button id="resetBtn" class="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all duration-200">
+                🔄 เริ่มใหม่
+            </button>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div id="gameOverModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-2xl p-8 max-w-md mx-4 text-center shadow-2xl">
+                <div id="gameResult" class="mb-6">
+                    <!-- Result content will be inserted here -->
+                </div>
+                <button id="playAgainBtn" class="bg-gradient-to-r from-green-500 to-blue-600 hover:from-green-600 hover:to-blue-700 text-white font-semibold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all duration-200">
+                    🎮 เล่นอีกครั้ง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class VocabularyGame {
+            constructor() {
+                this.vocabulary = [
+                    { english: 'EMPOWERMENT', thai: 'การเสริมพลังอำนาจให้ผู้มีส่วนได้ส่วนเสีย' },
+                    { english: 'EVALUATION', thai: 'กระบวนการประเมินผลเพื่อการพัฒนาอย่างยั่งยืน' },
+                    { english: 'STAKEHOLDERS', thai: 'ผู้มีส่วนได้ส่วนเสียในองค์กรหรือโครงการ' },
+                    { english: 'REFLECTION', thai: 'การสะท้อนผลเพื่อปรับปรุงการทำงาน' },
+                    { english: 'CAPACITY', thai: 'สมรรถนะหรือความสามารถของบุคลากร' },
+                    { english: 'COLLABORATION', thai: 'การทำงานร่วมกันเป็นกิจกรรมแห่งความร่วมมือ' },
+                    { english: 'FACILITATOR', thai: 'บทบาทของผู้ประเมินที่ทำหน้าที่อำนวยความสะดวก' },
+                    { english: 'ACCOUNTABILITY', thai: 'ความรับผิดชอบที่สามารถตรวจสอบได้' },
+                    { english: 'OWNERSHIP', thai: 'ความเป็นเจ้าของของชุมชนในการตัดสินใจประเมิน' },
+                    { english: 'STRATEGIES', thai: 'กลยุทธ์หรือแนวทางในการดำเนินการเพื่อบรรลุเป้าหมาย' }
+                ];
+                
+                this.gameState = {
+                    cards: [],
+                    selectedCards: [],
+                    matchedPairs: 0,
+                    score: 0,
+                    timeLeft: 300, // 5 minutes
+                    gameActive: false,
+                    timer: null
+                };
+                
+                this.initializeGame();
+                this.bindEvents();
+            }
+            
+            initializeGame() {
+                this.createCards();
+                this.renderCards();
+                this.updateDisplay();
+            }
+            
+            createCards() {
+                this.gameState.cards = [];
+                
+                // Create English cards
+                this.vocabulary.forEach((item, index) => {
+                    this.gameState.cards.push({
+                        id: `en-${index}`,
+                        content: item.english,
+                        type: 'english',
+                        pairId: index,
+                        matched: false
+                    });
+                });
+                
+                // Create Thai cards
+                this.vocabulary.forEach((item, index) => {
+                    this.gameState.cards.push({
+                        id: `th-${index}`,
+                        content: item.thai,
+                        type: 'thai',
+                        pairId: index,
+                        matched: false
+                    });
+                });
+                
+                // Shuffle cards
+                this.shuffleArray(this.gameState.cards);
+            }
+            
+            shuffleArray(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+            }
+            
+            renderCards() {
+                const gameBoard = document.getElementById('gameBoard');
+                gameBoard.innerHTML = '';
+                
+                this.gameState.cards.forEach(card => {
+                    const cardElement = document.createElement('div');
+                    cardElement.className = `card bg-white rounded-xl p-4 shadow-lg border-2 border-gray-200 min-h-[120px] flex items-center justify-center text-center ${card.matched ? 'matched' : ''}`;
+                    cardElement.dataset.cardId = card.id;
+                    
+                    const isEnglish = card.type === 'english';
+                    cardElement.innerHTML = `
+                        <div class="w-full">
+                            <div class="text-xs font-medium mb-2 ${isEnglish ? 'text-blue-600' : 'text-purple-600'}">
+                                ${isEnglish ? '🇺🇸 English' : '🇹🇭 ไทย'}
+                            </div>
+                            <div class="font-semibold ${isEnglish ? 'text-sm' : 'text-xs'} leading-tight">
+                                ${card.content}
+                            </div>
+                        </div>
+                    `;
+                    
+                    cardElement.addEventListener('click', () => this.selectCard(card.id));
+                    gameBoard.appendChild(cardElement);
+                });
+            }
+            
+            selectCard(cardId) {
+                if (!this.gameState.gameActive) return;
+                
+                const card = this.gameState.cards.find(c => c.id === cardId);
+                if (!card || card.matched || this.gameState.selectedCards.includes(cardId)) return;
+                
+                this.gameState.selectedCards.push(cardId);
+                this.updateCardDisplay(cardId, 'selected');
+                
+                if (this.gameState.selectedCards.length === 2) {
+                    setTimeout(() => this.checkMatch(), 500);
+                }
+            }
+            
+            checkMatch() {
+                const [card1Id, card2Id] = this.gameState.selectedCards;
+                const card1 = this.gameState.cards.find(c => c.id === card1Id);
+                const card2 = this.gameState.cards.find(c => c.id === card2Id);
+                
+                if (card1.pairId === card2.pairId && card1.type !== card2.type) {
+                    // Match found!
+                    card1.matched = true;
+                    card2.matched = true;
+                    this.gameState.matchedPairs++;
+                    this.gameState.score += 100;
+                    
+                    this.updateCardDisplay(card1Id, 'matched');
+                    this.updateCardDisplay(card2Id, 'matched');
+                    
+                    // Celebration effect
+                    setTimeout(() => {
+                        document.querySelector(`[data-card-id="${card1Id}"]`).classList.add('celebration');
+                        document.querySelector(`[data-card-id="${card2Id}"]`).classList.add('celebration');
+                    }, 100);
+                    
+                    if (this.gameState.matchedPairs === this.vocabulary.length) {
+                        setTimeout(() => this.endGame(true), 1000);
+                    }
+                } else {
+                    // No match
+                    this.gameState.score = Math.max(0, this.gameState.score - 10);
+                    this.updateCardDisplay(card1Id, 'wrong');
+                    this.updateCardDisplay(card2Id, 'wrong');
+                    
+                    setTimeout(() => {
+                        this.updateCardDisplay(card1Id, '');
+                        this.updateCardDisplay(card2Id, '');
+                    }, 1000);
+                }
+                
+                this.gameState.selectedCards = [];
+                this.updateDisplay();
+            }
+            
+            updateCardDisplay(cardId, state) {
+                const cardElement = document.querySelector(`[data-card-id="${cardId}"]`);
+                if (!cardElement) return;
+                
+                cardElement.classList.remove('selected', 'matched', 'wrong', 'celebration');
+                if (state) cardElement.classList.add(state);
+            }
+            
+            startGame() {
+                this.gameState.gameActive = true;
+                this.gameState.timeLeft = 300;
+                this.gameState.score = 0;
+                this.gameState.matchedPairs = 0;
+                this.gameState.selectedCards = [];
+                
+                // Reset all cards
+                this.gameState.cards.forEach(card => card.matched = false);
+                this.shuffleArray(this.gameState.cards);
+                this.renderCards();
+                
+                this.startTimer();
+                this.updateDisplay();
+                
+                document.getElementById('startBtn').textContent = '⏸️ หยุดชั่วคราว';
+            }
+            
+            startTimer() {
+                this.gameState.timer = setInterval(() => {
+                    this.gameState.timeLeft--;
+                    this.updateDisplay();
+                    
+                    if (this.gameState.timeLeft <= 0) {
+                        this.endGame(false);
+                    }
+                }, 1000);
+            }
+            
+            endGame(won) {
+                this.gameState.gameActive = false;
+                clearInterval(this.gameState.timer);
+                
+                const modal = document.getElementById('gameOverModal');
+                const result = document.getElementById('gameResult');
+                
+                if (won) {
+                    const timeBonus = this.gameState.timeLeft * 2;
+                    this.gameState.score += timeBonus;
+                    
+                    result.innerHTML = `
+                        <div class="text-6xl mb-4">🎉</div>
+                        <h2 class="text-2xl font-bold text-green-600 mb-4">ยินดีด้วย! คุณชนะแล้ว!</h2>
+                        <div class="space-y-2 text-gray-700">
+                            <p>คะแนนรวม: <span class="font-bold text-blue-600">${this.gameState.score}</span></p>
+                            <p>เวลาที่เหลือ: <span class="font-bold text-green-600">${this.formatTime(this.gameState.timeLeft)}</span></p>
+                            <p>โบนัสเวลา: <span class="font-bold text-purple-600">+${timeBonus}</span></p>
+                        </div>
+                    `;
+                } else {
+                    result.innerHTML = `
+                        <div class="text-6xl mb-4">⏰</div>
+                        <h2 class="text-2xl font-bold text-red-600 mb-4">หมดเวลา!</h2>
+                        <div class="space-y-2 text-gray-700">
+                            <p>คะแนนที่ได้: <span class="font-bold text-blue-600">${this.gameState.score}</span></p>
+                            <p>จับคู่ได้: <span class="font-bold text-green-600">${this.gameState.matchedPairs}/${this.vocabulary.length}</span></p>
+                        </div>
+                        <p class="mt-4 text-gray-600">ลองใหม่อีกครั้งนะ!</p>
+                    `;
+                }
+                
+                modal.classList.remove('hidden');
+                document.getElementById('startBtn').textContent = '🚀 เริ่มเกม';
+            }
+            
+            resetGame() {
+                this.gameState.gameActive = false;
+                clearInterval(this.gameState.timer);
+                this.gameState.timeLeft = 300;
+                this.gameState.score = 0;
+                this.gameState.matchedPairs = 0;
+                this.gameState.selectedCards = [];
+                
+                this.gameState.cards.forEach(card => card.matched = false);
+                this.renderCards();
+                this.updateDisplay();
+                
+                document.getElementById('startBtn').textContent = '🚀 เริ่มเกม';
+            }
+            
+            updateDisplay() {
+                document.getElementById('timeDisplay').textContent = this.formatTime(this.gameState.timeLeft);
+                document.getElementById('score').textContent = this.gameState.score;
+                document.getElementById('matched').textContent = this.gameState.matchedPairs;
+                
+                const progress = (this.gameState.matchedPairs / this.vocabulary.length) * 100;
+                document.getElementById('progressBar').style.width = `${progress}%`;
+            }
+            
+            formatTime(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+            
+            bindEvents() {
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    if (this.gameState.gameActive) {
+                        this.resetGame();
+                    } else {
+                        this.startGame();
+                    }
+                });
+                
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    this.resetGame();
+                });
+                
+                document.getElementById('playAgainBtn').addEventListener('click', () => {
+                    document.getElementById('gameOverModal').classList.add('hidden');
+                    this.startGame();
+                });
+            }
+        }
+        
+        // Initialize game when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new VocabularyGame();
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'974bc45aa7c87329',t:'MTc1NjEzMjAxMy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
